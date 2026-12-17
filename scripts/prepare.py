@@ -44,6 +44,7 @@ MODULES = ["id/mgkomik"]
 # Infra yang disalin apa adanya dari upstream.
 INFRA_DIRS = ["core", "compiler", "stub", "lint-rules", "common", "gradle", "lib", "lib-multisrc"]
 INFRA_FILES = [
+    ".editorconfig",
     "build.gradle.kts",
     "settings.gradle.kts",
     "gradle.properties",
