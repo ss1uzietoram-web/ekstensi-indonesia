@@ -98,14 +98,10 @@ jobs:
           java-version: 25
           distribution: temurin
 
-      - name: Set up Android SDK
-        if: steps.plan.outputs.should_build == 'true'
-        uses: android-actions/setup-android@v3
-
-      - name: Install Android platform/build-tools
-        if: steps.plan.outputs.should_build == 'true'
-        run: sdkmanager "platforms;android-37" "build-tools;37.0.0"
-
+      # Android SDK bawaan runner ubuntu-latest dipakai apa adanya,
+      # sama seperti workflow upstream keiyoushi/extensions-source.
+      # (android-actions/setup-android@v3 gagal: paket 'tools' sudah
+      # tidak tersedia di sdkmanager baru.)
       - name: Set up Gradle
         if: steps.plan.outputs.should_build == 'true'
         uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
