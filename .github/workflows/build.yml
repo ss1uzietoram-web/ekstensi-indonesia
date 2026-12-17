@@ -145,8 +145,11 @@ jobs:
         id: sig
         run: |
           APKSIGNER=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort | tail -n1)
-          DIGEST=$("$APKSIGNER" verify --print-certs "${{ steps.meta.outputs.apk }}" \
-            | sed -n 's/^Signer #1 certificate SHA-256 digest: //p' | tr -d ': ' | tr 'A-F' 'a-f')
+          "$APKSIGNER" verify --print-certs "${{ steps.meta.outputs.apk }}" > /tmp/certs.txt
+          cat /tmp/certs.txt
+          DIGEST=$(grep -i 'sha-256' /tmp/certs.txt | head -n1 \
+            | grep -oiE '([0-9a-f]{2}:){31}[0-9a-f]{2}|[0-9a-f]{64}' | head -n1 \
+            | tr -d ':' | tr 'A-F' 'a-f')
           test ${#DIGEST} -eq 64
           echo "fingerprint=$DIGEST" >> "$GITHUB_OUTPUT"
 
