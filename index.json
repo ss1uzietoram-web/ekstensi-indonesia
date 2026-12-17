@@ -1,0 +1,12 @@
+{
+  "name": "Ekstensi Indonesia",
+  "badgeLabel": "ID",
+  "signingKey": "0000000000000000000000000000000000000000000000000000000000000000",
+  "contact": {
+    "website": "https://github.com/ss1uzietoram-web/ekstensi-indonesia"
+  },
+  "iconUrl": "https://raw.githubusercontent.com/keiyoushi/extensions-source/main/src/id/mgkomik/res/mipmap-xhdpi/ic_launcher.png",
+  "extensionList": {
+    "extensions": []
+  }
+}
