@@ -1,0 +1,13 @@
+--- a/src/id/mgkomik/build.gradle.kts	2026-12-16 23:24:12.258495957 +0000
++++ b/src/id/mgkomik/build.gradle.kts	2026-12-16 23:24:12.298275594 +0000
+@@ -11,7 +11,9 @@
+ 
+     source {
+         lang = "id"
+-        baseUrl = "https://web1.mgkomik.cc"
++        baseUrl {
++            custom("https://one.mgkomik.to")
++        }
+         versionId = 2
+     }
+ }
