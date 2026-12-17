@@ -1,0 +1,20 @@
+name: Debug fetch MGKomik
+on:
+  workflow_dispatch:
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Fetch pages and report structure
+        run: |
+          UA="Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36"
+          for pair in "listing https://one.mgkomik.to/komik/?filter=&order_by=trending&page=1" "detail https://one.mgkomik.to/komik/if-you-are-a-good-disciple-you-can-be-a-teacher/" "chapter https://one.mgkomik.to/komik/if-you-are-a-good-disciple-you-can-be-a-teacher/chapter-130/"; do
+            set -- $pair
+            echo "===== $1 $2"
+            curl -sS -A "$UA" -H "Accept: text/html,application/xhtml+xml" -H "Accept-Language: id-ID,id;q=0.9,en;q=0.8" -o $1.html -w "status=%{http_code} size=%{size_download}\n" "$2" || true
+            head -c 200 $1.html; echo
+            echo "-- selector counts"
+            for s in manga-card manga-cover manga-title chapter-list-item chapter-link chapterList reading-content pagination genre-tag sinopsisContainer; do printf "%s=%s\n" "$s" "$(grep -o "$s" $1.html | wc -l)"; done
+            echo "-- top classes"
+            grep -oE 'class="[^"]+"' $1.html | sort | uniq -c | sort -rn | head -40
+          done
