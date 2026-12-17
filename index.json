@@ -1,12 +1,33 @@
 {
   "name": "Ekstensi Indonesia",
   "badgeLabel": "ID",
-  "signingKey": "0000000000000000000000000000000000000000000000000000000000000000",
+  "signingKey": "c3167bef28c2db3447ac73c59b8badbf26b5be6b5e34ff669502f4e3f5b706de",
   "contact": {
     "website": "https://github.com/ss1uzietoram-web/ekstensi-indonesia"
   },
   "iconUrl": "https://raw.githubusercontent.com/keiyoushi/extensions-source/main/src/id/mgkomik/res/mipmap-xhdpi/ic_launcher.png",
   "extensionList": {
-    "extensions": []
+    "extensions": [
+      {
+        "name": "MG Komik",
+        "packageName": "eu.kanade.tachiyomi.extension.id.mgkomik",
+        "resources": {
+          "apkUrl": "https://github.com/ss1uzietoram-web/ekstensi-indonesia/releases/download/mgkomik-v1.6.181/tachiyomi-id.mgkomik-v1.6.181.apk",
+          "iconUrl": "https://raw.githubusercontent.com/keiyoushi/extensions-source/main/src/id/mgkomik/res/mipmap-xhdpi/ic_launcher.png"
+        },
+        "extensionLib": "1.6",
+        "versionCode": "106181",
+        "versionName": "1.6.181",
+        "contentWarning": "CONTENT_WARNING_SAFE",
+        "sources": [
+          {
+            "id": "385263422541320229",
+            "name": "MG Komik",
+            "language": "id",
+            "homeUrl": "https://one.mgkomik.to"
+          }
+        ]
+      }
+    ]
   }
 }
