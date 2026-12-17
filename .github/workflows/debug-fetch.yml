@@ -8,13 +8,35 @@ jobs:
       - name: Fetch pages and report structure
         run: |
           UA="Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36"
-          for pair in "listing https://one.mgkomik.to/komik/?filter=&order_by=trending&page=1" "detail https://one.mgkomik.to/komik/if-you-are-a-good-disciple-you-can-be-a-teacher/" "chapter https://one.mgkomik.to/komik/if-you-are-a-good-disciple-you-can-be-a-teacher/chapter-130/"; do
-            set -- $pair
+          fetch() {
             echo "===== $1 $2"
-            curl -sS -A "$UA" -H "Accept: text/html,application/xhtml+xml" -H "Accept-Language: id-ID,id;q=0.9,en;q=0.8" -o $1.html -w "status=%{http_code} size=%{size_download}\n" "$2" || true
-            head -c 200 $1.html; echo
-            echo "-- selector counts"
-            for s in manga-card manga-cover manga-title chapter-list-item chapter-link chapterList reading-content pagination genre-tag sinopsisContainer; do printf "%s=%s\n" "$s" "$(grep -o "$s" $1.html | wc -l)"; done
-            echo "-- top classes"
-            grep -oE 'class="[^"]+"' $1.html | sort | uniq -c | sort -rn | head -40
+            curl -sSL -A "$UA" -H "Accept: text/html" -H "Accept-Language: id-ID,id;q=0.9" -o $1.html -w "status=%{http_code} size=%{size_download} final=%{url_effective}\n" "$2" || true
+          }
+          fetch listing "https://one.mgkomik.to/komik/?filter=&order_by=trending&page=1"
+          fetch latest "https://one.mgkomik.to/komik/?filter=&order_by=latest&page=1"
+          fetch search "https://one.mgkomik.to/search/?q=disciple&page=1"
+          fetch detail "https://one.mgkomik.to/komik/if-you-are-a-good-disciple-you-can-be-a-teacher/"
+          fetch chapter "https://one.mgkomik.to/komik/if-you-are-a-good-disciple-you-can-be-a-teacher/chapter-130/"
+          for f in listing latest search detail chapter; do
+            echo "##### $f counts"
+            for s in 'class="card"' card-cover card-title ch-row ch-name ch-pill rd-page pager pagination 'Halaman' sinopsis genre chip; do printf "%s=%s\n" "$s" "$(grep -o "$s" $f.html | wc -l)"; done
           done
+          echo "##### listing first card snippet"
+          python3 - <<'PY'
+          import re
+          for name in ["listing","search"]:
+              h=open(f"{name}.html",encoding="utf-8",errors="replace").read()
+              i=h.find('class="card"')
+              print(f"--- {name} card at {i}")
+              print(re.sub(r'\s+',' ',h[max(0,i-300):i+1500]) if i>=0 else h[:500])
+              m=re.search(r'Halaman[^<]{0,40}',h)
+              print("halaman:",m.group(0) if m else None)
+              print("pager snippet:", re.sub(r'\s+',' ',h[h.find('pager')-200:h.find('pager')+800]) if 'pager' in h else None)
+          h=open("detail.html",encoding="utf-8",errors="replace").read()
+          for pat in [r'<h1[^>]*>.{0,200}',r'ch-row.{0,600}',r'[Ss]inopsis.{0,600}',r'class="chip".{0,200}']:
+              m=re.search(pat,h,re.S)
+              print("detail",pat,":",re.sub(r'\s+',' ',m.group(0))[:700] if m else None)
+          h=open("chapter.html",encoding="utf-8",errors="replace").read()
+          i=h.find('rd-page')
+          print("chapter rd-page:",re.sub(r'\s+',' ',h[max(0,i-300):i+700]) if i>=0 else None)
+          PY
