@@ -1,0 +1,197 @@
+name: Build and publish extension store
+
+# Fase 1: hanya MG Komik (patch domain one.mgkomik.to).
+# Kode upstream tidak disimpan di repo ini; workflow clone
+# keiyoushi/extensions-source (shallow) setiap run, mengambil
+# src/id/mgkomik + infra build, menerapkan patches/, lalu build.
+# Jadwal harian hanya build bila versionCode upstream / patch /
+# isi modul berubah (lihat scripts/plan.py + state.json).
+
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - "index.json"
+      - "state.json"
+      - "**.md"
+  workflow_dispatch:
+  schedule:
+    # 19:17 UTC = 02:17 WIB, sync harian mengikuti upstream.
+    - cron: "17 19 * * *"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: publish
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: true
+
+      - name: Periksa secrets penandatangan
+        env:
+          SIGNING_KEY: ${{ secrets.SIGNING_KEY }}
+          KEY_STORE_PASSWORD: ${{ secrets.KEY_STORE_PASSWORD }}
+          ALIAS: ${{ secrets.ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          missing=""
+          [ -z "$SIGNING_KEY" ] && missing="$missing SIGNING_KEY"
+          [ -z "$KEY_STORE_PASSWORD" ] && missing="$missing KEY_STORE_PASSWORD"
+          [ -z "$ALIAS" ] && missing="$missing ALIAS"
+          [ -z "$KEY_PASSWORD" ] && missing="$missing KEY_PASSWORD"
+          if [ -n "$missing" ]; then
+            echo "::error::Secrets belum diisi:$missing"
+            echo "Isi di Settings -> Secrets and variables -> Actions."
+            echo "Lihat README bagian 'Kunci penandatangan (keystore)'."
+            exit 1
+          fi
+
+      - name: Clone upstream Keiyoushi (shallow)
+        run: |
+          git clone --depth 1 https://github.com/keiyoushi/extensions-source.git /tmp/upstream
+          git -C /tmp/upstream rev-parse HEAD
+
+      - name: Siapkan pohon build + terapkan patch
+        run: |
+          python3 scripts/prepare.py \
+            --upstream /tmp/upstream \
+            --work /tmp/build \
+            --patches patches \
+            --out modules.json \
+            --manifest-only
+
+      - name: Putuskan perlu build atau tidak
+        id: plan
+        run: |
+          if [ "${{ github.event_name }}" = "schedule" ]; then
+            python3 scripts/plan.py --modules modules.json --state state.json
+          else
+            python3 scripts/plan.py --modules modules.json --state state.json --force
+          fi
+
+      - name: Tidak ada perubahan, lewati build
+        if: steps.plan.outputs.should_build != 'true'
+        run: echo "Sync selesai tanpa build - ${{ steps.plan.outputs.reason }}"
+
+      - name: Terapkan offset versionCode (+100 + revisi)
+        if: steps.plan.outputs.should_build == 'true'
+        run: |
+          python3 scripts/prepare.py \
+            --upstream /tmp/upstream \
+            --work /tmp/build \
+            --out modules.json \
+            --apply-version \
+            --revision "${{ steps.plan.outputs.revision }}"
+
+      - name: Set up Java 25
+        if: steps.plan.outputs.should_build == 'true'
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          java-version: 25
+          distribution: temurin
+
+      - name: Set up Android SDK
+        if: steps.plan.outputs.should_build == 'true'
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android platform/build-tools
+        if: steps.plan.outputs.should_build == 'true'
+        run: sdkmanager "platforms;android-37" "build-tools;37.0.0"
+
+      - name: Set up Gradle
+        if: steps.plan.outputs.should_build == 'true'
+        uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+
+      - name: Decode signing keystore
+        if: steps.plan.outputs.should_build == 'true'
+        env:
+          SIGNING_KEY: ${{ secrets.SIGNING_KEY }}
+        run: echo "$SIGNING_KEY" | base64 -d > /tmp/build/signingkey.jks
+
+      - name: Build dan lint MG Komik
+        if: steps.plan.outputs.should_build == 'true'
+        working-directory: /tmp/build
+        env:
+          ALIAS: ${{ secrets.ALIAS }}
+          KEY_STORE_PASSWORD: ${{ secrets.KEY_STORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: ./gradlew :src:id:mgkomik:assembleRelease :src:id:mgkomik:lintRelease
+
+      - name: Hapus keystore
+        if: always()
+        run: rm -f /tmp/build/signingkey.jks
+
+      - name: Locate APK dan baca metadata
+        if: steps.plan.outputs.should_build == 'true'
+        id: meta
+        run: |
+          APK=$(find /tmp/build/src/id/mgkomik/build/outputs/apk/release -name '*.apk' | head -n1)
+          test -n "$APK"
+          echo "apk=$APK" >> "$GITHUB_OUTPUT"
+          echo "apk_name=$(basename "$APK")" >> "$GITHUB_OUTPUT"
+          python3 - <<'PY' >> "$GITHUB_OUTPUT"
+          import json
+          meta = json.load(open("/tmp/build/src/id/mgkomik/build/keiyoushi-source-info.json"))
+          print(f"version_name={meta['versionName']}")
+          print(f"version_code={meta['versionCode']}")
+          PY
+
+      - name: Verifikasi tanda tangan APK dan ambil fingerprint
+        if: steps.plan.outputs.should_build == 'true'
+        id: sig
+        run: |
+          APKSIGNER=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort | tail -n1)
+          DIGEST=$("$APKSIGNER" verify --print-certs "${{ steps.meta.outputs.apk }}" \
+            | sed -n 's/^Signer #1 certificate SHA-256 digest: //p' | tr -d ': ' | tr 'A-F' 'a-f')
+          test ${#DIGEST} -eq 64
+          echo "fingerprint=$DIGEST" >> "$GITHUB_OUTPUT"
+
+      - name: Publish GitHub Release berisi APK
+        if: steps.plan.outputs.should_build == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="mgkomik-v${{ steps.meta.outputs.version_name }}"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "::error::Release $TAG sudah ada. Versi terbit harus naik;"
+            echo "periksa revisi di state.json / scripts/plan.py."
+            exit 1
+          fi
+          gh release create "$TAG" "${{ steps.meta.outputs.apk }}" \
+            --title "MG Komik ${{ steps.meta.outputs.version_name }}" \
+            --notes "MG Komik (baseUrl https://one.mgkomik.to), dibangun dari keiyoushi/extensions-source + patch lokal, ditandatangani CI repo ini. Alasan build: ${{ steps.plan.outputs.reason }}"
+
+      - name: Generate index.json dan state.json
+        if: steps.plan.outputs.should_build == 'true'
+        env:
+          APK_URL: https://github.com/${{ github.repository }}/releases/download/mgkomik-v${{ steps.meta.outputs.version_name }}/${{ steps.meta.outputs.apk_name }}
+          SIGNING_KEY_FINGERPRINT: ${{ steps.sig.outputs.fingerprint }}
+          REVISION: ${{ steps.plan.outputs.revision }}
+          REPO: ${{ github.repository }}
+        run: |
+          python3 scripts/publish.py \
+            --work /tmp/build \
+            --modules modules.json \
+            --state state.json \
+            --index index.json
+
+      - name: Commit balik index.json dan state.json
+        if: steps.plan.outputs.should_build == 'true'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add index.json state.json
+          if git diff --cached --quiet; then
+            echo "index.json/state.json tidak berubah"
+          else
+            git commit -m "Publish MG Komik ${{ steps.meta.outputs.version_name }} [skip ci]"
+            git push
+          fi
