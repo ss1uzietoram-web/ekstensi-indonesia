@@ -12,12 +12,12 @@
         "name": "MG Komik",
         "packageName": "eu.kanade.tachiyomi.extension.id.mgkomik",
         "resources": {
-          "apkUrl": "https://github.com/ss1uzietoram-web/ekstensi-indonesia/releases/download/mgkomik-v1.6.189/tachiyomi-id.mgkomik-v1.6.189.apk",
+          "apkUrl": "https://github.com/ss1uzietoram-web/ekstensi-indonesia/releases/download/mgkomik-v1.6.190/tachiyomi-id.mgkomik-v1.6.190.apk",
           "iconUrl": "https://raw.githubusercontent.com/keiyoushi/extensions-source/main/src/id/mgkomik/res/mipmap-xhdpi/ic_launcher.png"
         },
         "extensionLib": "1.6",
-        "versionCode": "106189",
-        "versionName": "1.6.189",
+        "versionCode": "106190",
+        "versionName": "1.6.190",
         "contentWarning": "CONTENT_WARNING_SAFE",
         "sources": [
           {

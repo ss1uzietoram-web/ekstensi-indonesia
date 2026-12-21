@@ -1,16 +1,16 @@
 {
-  "upstreamCommit": "aaf139745274698206aade63a887d44e7f6cc24e",
-  "infraHash": "4bc42ef4cfdba5ea1743208c59e8f16051015b83fc814236cb8e5956e99fca5a",
+  "upstreamCommit": "57de8bdc4ee2cd81717751d6c7cc4b9fa19045e0",
+  "infraHash": "a04e967dac82076b111dc21a1daab0be2b2801778bf16574b9d53773bb41426d",
   "extensions": {
     "eu.kanade.tachiyomi.extension.id.mgkomik": {
       "module": "id/mgkomik",
       "upstreamVersionCode": 82,
-      "publishedVersionCode": 106189,
-      "versionName": "1.6.189",
-      "revision": 7,
+      "publishedVersionCode": 106190,
+      "versionName": "1.6.190",
+      "revision": 8,
       "patchHash": "",
       "contentHash": "e9efb7c6728da28637a445274763932ca980b04ba1896b9dc4561323f40b14c3",
-      "apkUrl": "https://github.com/ss1uzietoram-web/ekstensi-indonesia/releases/download/mgkomik-v1.6.189/tachiyomi-id.mgkomik-v1.6.189.apk"
+      "apkUrl": "https://github.com/ss1uzietoram-web/ekstensi-indonesia/releases/download/mgkomik-v1.6.190/tachiyomi-id.mgkomik-v1.6.190.apk"
     }
   }
 }
